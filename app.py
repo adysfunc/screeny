@@ -8,7 +8,7 @@ class Table(App):
     def compose(self):
         yield DataTable()
 
-class TrackerApp(App):
+class Screeny(App):
     """App to display the screen times"""
 
     BINDINGS = [
@@ -31,5 +31,5 @@ class TrackerApp(App):
 
 
 if __name__ == "__main__":
-    app = TrackerApp()
+    app = Screeny()
     app.run()

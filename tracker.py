@@ -70,20 +70,22 @@ def db_logs(dict_logs):
             title TEXT NOT NULL,
             duration INTEGER NOT NULL,
             logged_at TEXT NOT NULL DEFAULT current_timestamp
-        )""")
+            )""")
 
-    logs = cur.execute("SELECT title FROM session_logs LIMIT 1")
+    logs = cur.execute("SELECT title, duration FROM session_logs")
+    #all db records returned as list of tuples
+    tuple_records = logs.fetchall()
 
     #if the db is empty
-    if logs.fetchone() is None:
+    if not tuple_records:
         for title in dict_logs:
-            cur.execute("INSERT INTO session_logs VALUES(?, ?)", (title, dict_logs[title]))
+            cur.execute("INSERT INTO session_logs (title, duration) VALUES(?, ?)", (title, dict_logs[title]))
         con.commit()
 
-    else:
 
-        tuple_records = logs.fetchall() #all db records are returned as tuples
-
+#FIND A WAY TO INSERT NEW TABS IN THE DB
+#LOOK INTO TEXTUAL WORKER(their own feature? for bg proccesses? and concurrecny?)
+    else: 
         for tup in tuple_records:
             #get the new duration value from the dict
             new_duration = dict_logs.get(tup[0])
