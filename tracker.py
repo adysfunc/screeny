@@ -3,14 +3,20 @@ import win32gui
 from datetime import datetime
 import time
 
-def main(): 
+def tracker_loop(): 
     try:
         last_title = None
         start_time = datetime.now()
+        todays_date = start_time.date().isoformat()
         totals = {}
 
         #main loop
         while True:
+            #check if its the same day/date, if not then clear dict
+            if datetime.now().date().isoformat() != todays_date:
+                totals.clear()
+                todays_date = datetime.now().date().isoformat()
+
             window = win32gui.GetForegroundWindow()
             title = win32gui.GetWindowText(window)
 
@@ -18,21 +24,21 @@ def main():
 
             #if not able to access the string then set a message
             if not parsed_title or parsed_title.isspace():
-                parsed_title = "Unknown title"
+                parsed_title = "Title unknown"
 
-
+            #check if users window has changed
             if parsed_title != last_title:
                 if last_title is not None:
                     end_time = datetime.now()
                     duration = int((end_time - start_time).total_seconds())
             
-                    sessions  = db_logs(session_time_calculation(totals, last_title, duration))
+                    sessions  = db_logs(session_time_calculation(totals, last_title, duration), todays_date)
 
                 last_title = parsed_title
                 start_time = datetime.now()
 
             
-            time.sleep(1)  # Check every second
+            time.sleep(5)  # Check every 5secs
 
 
     except KeyboardInterrupt:
@@ -42,7 +48,7 @@ def main():
                     end_time = datetime.now()
                     duration = int((end_time - start_time).total_seconds())
             
-                    last_session = db_logs(session_time_calculation(totals, last_title, duration))
+                    last_session = db_logs(session_time_calculation(totals, last_title, duration), todays_date)
         # print(totals)
 
 
@@ -59,7 +65,7 @@ def session_time_calculation(totals, title, duration):
     return totals
 
 
-def db_logs(dict_logs):
+def db_logs(dict_logs, todays_date):
     con = sqlite3.connect("tracker.db")
 
     #cursor object to execute sql
@@ -69,31 +75,35 @@ def db_logs(dict_logs):
             id INTEGER PRIMARY KEY,
             title TEXT NOT NULL,
             duration INTEGER NOT NULL,
-            logged_at TEXT NOT NULL DEFAULT current_timestamp
+            logged_at TEXT NOT NULL
             )""")
 
-    logs = cur.execute("SELECT title, duration FROM session_logs")
+    # print(todays_date, type(todays_date))
+    logs = cur.execute("SELECT title, duration FROM session_logs WHERE date(logged_at) = ?", (todays_date,))
     #all db records returned as list of tuples
     tuple_records = logs.fetchall()
 
     #if the db is empty
     if not tuple_records:
         for title in dict_logs:
-            cur.execute("INSERT INTO session_logs (title, duration) VALUES(?, ?)", (title, dict_logs[title]))
-        con.commit()
+            logged_at = datetime.now().isoformat(sep=" ", timespec= "seconds")
+            cur.execute("INSERT INTO session_logs (title, duration, logged_at) VALUES(?, ?, ?)", (title, dict_logs[title], logged_at))
 
-
-#FIND A WAY TO INSERT NEW TABS IN THE DB
-#LOOK INTO TEXTUAL WORKER(their own feature? for bg proccesses? and concurrecny?)
     else: 
-        for tup in tuple_records:
-            #get the new duration value from the dict
-            new_duration = dict_logs.get(tup[0])
-            if new_duration is not None and tup[1] != new_duration:
-                cur.execute("UPDATE session_logs SET duration = ? WHERE title = ?", (new_duration, tup[0]))
-        con.commit()
+        db_dict = dict(tuple_records)
+        for title in dict_logs:
+            #insert a new title
+            if title not in db_dict:
+                logged_at = datetime.now().isoformat(sep=" ", timespec= "seconds")
+                cur.execute("INSERT INTO session_logs (title, duration, logged_at) VALUES(?, ?, ?)", (title, dict_logs[title], logged_at))
+
+
+            #update time duration for titles for THAT DAY/DATE
+            elif dict_logs[title] != db_dict[title]:
+                cur.execute("UPDATE session_logs SET duration = ? WHERE title = ? AND date(logged_at) = ?", (dict_logs[title], title, todays_date))
+    con.commit()
 
 
 
 if __name__ == "__main__":
-    main()
+    tracker_loop()
