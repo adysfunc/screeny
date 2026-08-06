@@ -1,29 +1,45 @@
 from textual.app import App, ComposeResult
-from textual.widgets import Footer, Header, DataTable
+from textual.widgets import Footer, Header, DataTable, Label, Pretty
 from textual.widget import Widget
 from textual.containers import VerticalScroll
 from textual import work
 from tracker import tracker_loop
+from rich import print
+from rich.panel import Panel
+from rich.text import Text
 import sqlite3
 
-#LOOK INTO TEXTUAL WORKER(their own feature? for bg proccesses? and concurrecny?)
 
 #connect to the db
-
 db_con = sqlite3.connect("tracker.db")
 db_cur = db_con.cursor()
-data_list = db_cur.execute("SELECT title, duration FROM session_logs")
+data_list = db_cur.execute("SELECT id, title, duration FROM session_logs")
 RECORDS = data_list.fetchall()
 db_con.commit()
 
 class Table(Widget):
     def compose(self):
-        yield DataTable()
+        if not RECORDS:
+            yield Label("Seems like you haven't used Screeny long enough :)")
+            # panel = Panel(Text("Hello", justify="right"))
+            # print(panel)
+        else:
+            yield DataTable()
 
     def on_mount(self):
+        if not RECORDS:
+            return 
         table = self.query_one(DataTable)
         table.add_columns("App", "UsedFor")
-        table.add_rows(RECORDS)
+        
+        for tup in RECORDS:
+            if tup[2] >= 120:
+                mins = tup[2] // 60
+                table.add_row(*(tup[1], mins), key= tup[0])
+            
+            else:
+                table.add_row(*(tup[1], tup[2]), key= tup[0])
+        # table.add_rows(RECORDS)
 
 class Screeny(App):
     #app to display the screen times
