@@ -19,10 +19,9 @@ db_con.commit()
 
 class Table(Widget):
     def compose(self):
+
         if not RECORDS:
             yield Label("Seems like you haven't used Screeny long enough :)")
-            # panel = Panel(Text("Hello", justify="right"))
-            # print(panel)
         else:
             yield DataTable()
 
@@ -55,11 +54,17 @@ class Screeny(App):
         yield Footer(show_command_palette=False)
         yield Table()
 
-    #starting the app will start the 
-    # @work(thread= True)
-    # def run_tracker(self):
-    #     tracker.tracker_loop()
+    def on_mount(self):
+        self.run_tracker()
 
+    # starting the app will start the worker thread
+    @work(thread= True)
+    def run_tracker(self):
+        print("worker started")
+        tracker_loop()
+        
+
+    
     def action_toggle_dark(self):
         #action to change to dark mode
         self.theme = (
